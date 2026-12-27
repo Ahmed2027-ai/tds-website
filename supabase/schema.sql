@@ -22,6 +22,29 @@ create table if not exists public.documents (
   created_at timestamptz not null default now()
 );
 
+create table if not exists public.clients (
+  id uuid primary key default gen_random_uuid(),
+  name text not null,
+  category text,
+  sector text,
+  country text,
+  contact_email text,
+  notes text,
+  created_at timestamptz not null default now()
+);
+
+create table if not exists public.projects (
+  id uuid primary key default gen_random_uuid(),
+  title text not null,
+  client_name text,
+  category text,
+  location text,
+  status text default 'planned',
+  budget text,
+  summary text,
+  created_at timestamptz not null default now()
+);
+
 create or replace function public.handle_new_user()
 returns trigger
 language plpgsql
@@ -46,6 +69,8 @@ for each row execute procedure public.handle_new_user();
 
 alter table public.profiles enable row level security;
 alter table public.documents enable row level security;
+alter table public.clients enable row level security;
+alter table public.projects enable row level security;
 
 drop policy if exists "profiles_read_own" on public.profiles;
 create policy "profiles_read_own"
@@ -78,6 +103,76 @@ with check (
 drop policy if exists "documents_admin_delete" on public.documents;
 create policy "documents_admin_delete"
 on public.documents
+for delete
+to authenticated
+using (
+  exists (
+    select 1
+    from public.profiles
+    where profiles.id = auth.uid()
+      and profiles.role = 'admin'
+  )
+);
+
+drop policy if exists "clients_public_read" on public.clients;
+create policy "clients_public_read"
+on public.clients
+for select
+to anon, authenticated
+using (true);
+
+drop policy if exists "projects_public_read" on public.projects;
+create policy "projects_public_read"
+on public.projects
+for select
+to anon, authenticated
+using (true);
+
+drop policy if exists "clients_admin_insert" on public.clients;
+create policy "clients_admin_insert"
+on public.clients
+for insert
+to authenticated
+with check (
+  exists (
+    select 1
+    from public.profiles
+    where profiles.id = auth.uid()
+      and profiles.role = 'admin'
+  )
+);
+
+drop policy if exists "projects_admin_insert" on public.projects;
+create policy "projects_admin_insert"
+on public.projects
+for insert
+to authenticated
+with check (
+  exists (
+    select 1
+    from public.profiles
+    where profiles.id = auth.uid()
+      and profiles.role = 'admin'
+  )
+);
+
+drop policy if exists "clients_admin_delete" on public.clients;
+create policy "clients_admin_delete"
+on public.clients
+for delete
+to authenticated
+using (
+  exists (
+    select 1
+    from public.profiles
+    where profiles.id = auth.uid()
+      and profiles.role = 'admin'
+  )
+);
+
+drop policy if exists "projects_admin_delete" on public.projects;
+create policy "projects_admin_delete"
+on public.projects
 for delete
 to authenticated
 using (

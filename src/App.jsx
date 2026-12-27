@@ -3,7 +3,10 @@ import { BrowserRouter, Route, Routes } from "react-router-dom"
 import "./App.css"
 import Footer from "./components/Footer"
 import Navbar from "./components/Navbar"
+import ProtectedRoute from "./components/ProtectedRoute"
+import AdminDashboard from "./pages/AdminDashboard"
 import About from "./pages/About"
+import Auth from "./pages/Auth"
 import Contact from "./pages/Contact"
 import Documents from "./pages/Documents"
 import Home from "./pages/Home"
@@ -23,6 +26,15 @@ function App() {
             <Route path="/services" element={<Services />} />
             <Route path="/projects" element={<Projects />} />
             <Route path="/policies" element={<Policies />} />
+            <Route path="/auth" element={<Auth />} />
+            <Route
+              path="/admin"
+              element={
+                <ProtectedRoute adminOnly>
+                  <AdminDashboard />
+                </ProtectedRoute>
+              }
+            />
             <Route path="/documents" element={<Documents />} />
             <Route path="/contact" element={<Contact />} />
           </Routes>

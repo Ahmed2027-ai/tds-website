@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react"
 
+import { useAuth } from "../context/AuthContext"
 import { isSupabaseConfigured, supabase } from "../lib/supabase"
 
 const fallbackDocuments = [
@@ -64,16 +65,13 @@ function formatBytes(bytes) {
 
 export default function Documents() {
   const [documents, setDocuments] = useState(fallbackDocuments)
-  const [session, setSession] = useState(null)
-  const [profile, setProfile] = useState(null)
   const [loading, setLoading] = useState(true)
-  const [authForm, setAuthForm] = useState({ email: "", password: "" })
   const [uploadForm, setUploadForm] = useState(initialUploadForm)
   const [selectedFile, setSelectedFile] = useState(null)
   const [message, setMessage] = useState("")
   const [error, setError] = useState("")
 
-  const isAdmin = profile?.role === "admin"
+  const { fullName, isAdmin, isAuthenticated, session } = useAuth()
 
   const groupedDocuments = useMemo(() => {
     const groups = new Map()
@@ -97,30 +95,14 @@ export default function Documents() {
     let isMounted = true
 
     const boot = async () => {
-      const {
-        data: { session: activeSession },
-      } = await supabase.auth.getSession()
-
-      if (!isMounted) return
-
-      setSession(activeSession)
-      await Promise.all([loadDocuments(), loadProfile(activeSession?.user?.id)])
+      await loadDocuments()
       if (isMounted) setLoading(false)
     }
 
     boot()
 
-    const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange(async (_event, nextSession) => {
-      setSession(nextSession)
-      await loadProfile(nextSession?.user?.id)
-      await loadDocuments()
-    })
-
     return () => {
       isMounted = false
-      subscription.unsubscribe()
     }
   }, [])
 
@@ -142,55 +124,6 @@ export default function Documents() {
     }
 
     setDocuments(data.length ? data : fallbackDocuments)
-  }
-
-  const loadProfile = async (userId) => {
-    if (!isSupabaseConfigured || !userId) {
-      setProfile(null)
-      return
-    }
-
-    const { data, error: profileError } = await supabase
-      .from("profiles")
-      .select("id, full_name, role")
-      .eq("id", userId)
-      .maybeSingle()
-
-    if (profileError) {
-      setError(profileError.message)
-      setProfile(null)
-      return
-    }
-
-    setProfile(data)
-  }
-
-  const handleSignIn = async (event) => {
-    event.preventDefault()
-    setError("")
-    setMessage("")
-
-    if (!isSupabaseConfigured) {
-      setError("Supabase is not configured yet. Add your project keys first.")
-      return
-    }
-
-    const { error: signInError } = await supabase.auth.signInWithPassword(authForm)
-
-    if (signInError) {
-      setError(signInError.message)
-      return
-    }
-
-    setMessage("Signed in successfully.")
-    setAuthForm({ email: "", password: "" })
-  }
-
-  const handleSignOut = async () => {
-    if (!isSupabaseConfigured) return
-    await supabase.auth.signOut()
-    setProfile(null)
-    setMessage("Signed out.")
   }
 
   const handleUpload = async (event) => {
@@ -306,48 +239,39 @@ export default function Documents() {
           </article>
 
           <article className="card auth-card">
-            <h2 className="subsection-title">Admin Access</h2>
+            <h2 className="subsection-title">Admin Control</h2>
 
-            {session ? (
+            {isAuthenticated ? (
               <div className="auth-summary">
                 <p className="body-copy">
-                  Signed in as <strong>{session.user.email}</strong>
+                  Signed in as <strong>{session?.user?.email}</strong>
                 </p>
                 <p className="body-copy">
-                  Role: <strong>{profile?.role || "No role assigned"}</strong>
+                  Account: <strong>{fullName || "Team Member"}</strong>
                 </p>
-                <button className="nav-button nav-button--ghost" onClick={handleSignOut} type="button">
-                  Sign Out
-                </button>
+                <div className="document-actions">
+                  {isAdmin ? (
+                    <a className="nav-button" href="/admin">
+                      Open Dashboard
+                    </a>
+                  ) : null}
+                  {!isAdmin ? (
+                    <p className="body-copy">
+                      This account is signed in, but admin permissions have not been assigned yet.
+                    </p>
+                  ) : null}
+                </div>
               </div>
             ) : (
-              <form className="auth-form" onSubmit={handleSignIn}>
-                <label>
-                  <span>Email</span>
-                  <input
-                    onChange={(event) =>
-                      setAuthForm((current) => ({ ...current, email: event.target.value }))
-                    }
-                    type="email"
-                    value={authForm.email}
-                  />
-                </label>
-
-                <label>
-                  <span>Password</span>
-                  <input
-                    onChange={(event) =>
-                      setAuthForm((current) => ({ ...current, password: event.target.value }))
-                    }
-                    type="password"
-                    value={authForm.password}
-                  />
-                </label>
-
-                <button className="nav-button" type="submit">
-                  Admin Sign In
-                </button>
-              </form>
+              <div className="auth-summary">
+                <p className="body-copy">
+                  Sign in through the secure auth page to manage uploads, documents, and future
+                  company records from one protected dashboard.
+                </p>
+                <a className="nav-button" href="/auth">
+                  Login To Continue
+                </a>
+              </div>
             )}
           </article>
         </section>
